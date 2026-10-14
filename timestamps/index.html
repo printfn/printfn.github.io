@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Timestamps</title>
-<script src="https://cdn.jsdelivr.net/npm/temporal-polyfill@0.3.0/global.min.js"
-	integrity="sha384-df2iQaZF4qu/OgVkNSZQqLfqm4saLMMEaHCH8tzdu0JcIZ4VR3Y22rvlq6W1HOjX" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/temporal-polyfill@1.0.5/global.min.js"
+	integrity="sha384-v8qsn6SGT3JZe0ABJojzz5jU7stWh+roeHWJtPMlxfFCz1YGw/S0Yqf7zgBs/HlI" crossorigin="anonymous"></script>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.5/dist/css/bootstrap.min.css"
 	rel="stylesheet" integrity="sha384-SgOJa3DmI69IUzQ2PVdRZhwQ+dy64/BUtbMJw1MZ8t5HZApcHrRKUc4W0kG879m7" crossorigin="anonymous">
 <style>
@@ -84,7 +84,7 @@ td {
 </p>
 <p>
     Zoned date/time values are serialized using
-    <a href="https://datatracker.ietf.org/doc/html/rfc9557">RFC 9557</a>, which
+    <a href="https://www.rfc-editor.org/rfc/rfc9557.html">RFC 9557</a>, which
     extends the venerable
     <a href="https://datatracker.ietf.org/doc/html/rfc3339">RFC 3339</a>
     /
@@ -225,7 +225,7 @@ td {
             <td>java.<wbr>time.<wbr>Offset&shy;Date&shy;Time</td>
         </tr>
         <tr>
-            <th scope="row">C (time.h)</th>
+            <th scope="row">C (<code>time.h</code>)</th>
             <td>time_t</td>
             <td></td>
             <td>struct tm<sup>3</sup></td>
@@ -275,12 +275,13 @@ td {
     <code>Unspecified</code>. This determines whether the <code>DateTime</code>
     object represents a UTC or plain (typically local) date and time. Even if
     <code>DateTimeKind</code> is set to <code>UTC</code>, <code>DateTime</code>
-    values are always serialized to RFC 3339 with no time zone information. When
-    working with timestamps, you will need to make frequent use of
-    <code>DateTime.SpecifyKind()</code> and
+    values are always serialized as RFC 3339 plain date/times, i.e. without
+    time zone information. When working with timestamps, you will need to
+    make frequent use of <code>DateTime.SpecifyKind()</code> and
     <code>DateTime.ToUniversalTime()</code> to ensure the <code>Kind</code>
-    property is set to <code>UTC</code>, and manually serialize values to
-    include a <code>Z</code> suffix.
+    property is set to <code>UTC</code>. Always serialize <code>DateTime</code>
+    values by calling <code>dateTime.ToString("o")</code> (note the
+    <code>"o"</code>) to include the RFC 3339 <code>Z</code> suffix.
 </p>
 <p class="small">
     <sup>3</sup> On some platforms, <code>struct tm</code> values may include
@@ -382,7 +383,8 @@ td {
         </li>
         <li>
             <code class="WindowsEpoch"></code>: 100-nanosecond intervals since
-            1 January 0001 (sometimes used on Windows)
+            1st January 1 AD in the proleptic Gregorian calendar (sometimes
+            used on Windows)
         </li>
     </ul>
     You'll also want to ensure your code is not affected by potential overflows,
@@ -495,7 +497,7 @@ td {
     return an incorrect current date during a transition, even though we
     are immediately parsing the value we just created. Because code like that
     will “mostly” work, but suddenly break once or twice a year, it can be
-    very hard to debug and should be avoided entirely by simply using UTC
+    very hard to debug and should be avoided entirely by always using UTC
     timestamps. If we instead wrote
     <code>new Date(Temporal.Now.instant().toString())</code>
     (the <code>instant()</code> function creates a UTC timestamp rather than
@@ -552,8 +554,9 @@ td {
     If a local time zone is required, such as for real-world events or for
     doing date-time arithmetic, use the RFC 9557 format
     <code class="ZonedDateTime"></code> (combined offset + time zone). Ensure
-    you are accounting for offset ambiguities when parsing, particularly for
-    future-dated events.
+    you are appropriately handling offset ambiguities when parsing, particularly
+    for future-dated events. How to handle these will depend on your specific
+    application.
 </p>
 <h4>JavaScript</h4>
 <p>
@@ -581,18 +584,26 @@ td {
     <code>Kind</code> property. Make judicious use of
     <code>DateTime.SpecifyKind()</code> and
     <code>DateTime.ToUniversalTime()</code> to ensure the <code>Kind</code>
-    property is always set to <code>UTC</code>. Be careful when serializing
-    as C# will generally not include the “<code>Z</code>” suffix, which can
-    cause other languages to treat UTC dates as local dates. Parsing
-    <code>DateTime</code> values is also dangerous, as the <code>Kind</code>
-    property may need to be set manually.
+    property is always set to <code>UTC</code>.
 </p>
 <p>
-    You can also try using the <code>DateTimeOffset</code> type, which will
-    always include a UTC offset instead of falling back to a plain date/time.
-    However, because that type does not include any time zone information, it
-    also cannot be used for any date/time arithmetic. For date/time calculations
-    that are not in UTC you may have to find a third-party library.
+    Be careful when serializing <code>DateTime</code> values as C# will
+    does not include the “<code>Z</code>” suffix by default. Always call
+    <code>dateTime.ToString("o")</code> (note the <code>"o"</code>) when
+    serializing to ensure a <code>Z</code> suffix is included. Parsing
+    <code>DateTime</code> values in C# is also dangerous, as the
+    <code>Kind</code> property may need to be set manually after parsing.
+    See <a href="https://learn.microsoft.com/en-us/dotnet/standard/base-types/standard-date-and-time-format-strings#Roundtrip">here</a>
+    for more information about the <code>"o"</code> format and timestamp
+    roundtrip compatibility.
+</p>
+<p>
+    Depending on your use-case you could also try using the
+    <code>DateTimeOffset</code> type, which will always include a UTC offset
+    instead of falling back to a plain date/time. However, because that type
+    does not include any time zone information, it also cannot safely be used
+    for any date/time arithmetic. For date/time arithmetic in non-UTC time zones
+    you may have to use a third-party library.
 </p>
 <h4>PostgreSQL</h4>
 <p>
@@ -612,7 +623,7 @@ td {
 </p>
 <h4>Protobuf</h4>
 <p>
-    The built-in <code>google.protobuf.Timestamp</code> is recommended for UTC
+    Use the built-in <code>google.protobuf.Timestamp</code> type for UTC
     timestamps.
 </p>
 <h4>Rust</h4>
@@ -632,7 +643,7 @@ td {
 <h4>C</h4>
 <p>
     When using <code>time_t</code>, ensure you are using 64-bit integers as
-    many C libraries still do not have 64-bit support enabled by default.
+    some C libraries may not have 64-bit time support enabled by default.
     Be careful when using <code>struct tm</code> as its time zone behavior is
     highly platform-dependent.
 </p>
@@ -665,9 +676,9 @@ td {
     <code class="Offset"></code>. The time zone <code>UTC</code> always has
     offset <code>+00:00</code>. Many time zones change their offset
     regularly, such as for daylight saving. Time zones without daylight saving
-    will typically have the same offset, but may have changed offset in the
-    past. For example, <code>Asia/Tokyo</code> does not follow daylight saving
-    and last changed its offset in 1951.
+    will typically always have the same offset, but may have changed offset in
+    the past. For example, <code>Asia/Shanghai</code> does not follow daylight
+    saving and last changed its offset in 1991.
 </p>
 <h4 id="utc">UTC</h4>
 <p>
@@ -724,7 +735,7 @@ td {
     a time, you should use the RFC 3339 / ISO 8601 formats
     <code class="PlainDate"></code> and <code class="PlainTime"></code>.
     These are much easier to work with as there is no time zone to worry about,
-    and you won't encounter potential off-by-one errors near midnight, where a
+    and you won't encounter potential off-by-one errors near midnight where a
     standard timestamp might unexpectedly cross into the previous day.
 </p>
 <h4>Durations</h4>
@@ -766,6 +777,8 @@ td {
 </div>
 <div style="height: 5rem"></div>
 <script>
+// edit to view this page for a different time zone
+const timeZone = Temporal.Now.timeZoneId();
 let lastTime = '';
 function approxDuration(a, b) {
     const d = a.until(b, { largestUnit: 'years', smallestUnit: 'millisecond' });
@@ -791,10 +804,10 @@ function approxDuration(a, b) {
     return 'now';
 }
 const load = Temporal.Now.zonedDateTimeISO().round({
-    smallestUnit: 'second', roundingMode: 'floor' });;
+    smallestUnit: 'second', roundingMode: 'floor' }).withTimeZone(timeZone);
 function refresh() {
     const now = Temporal.Now.zonedDateTimeISO().round({
-        smallestUnit: 'second', roundingMode: 'floor' });
+        smallestUnit: 'second', roundingMode: 'floor' }).withTimeZone(timeZone);
     if (lastTime === now.toString()) return;
     const map = [
         { name: 'Instant', value: now.toInstant().toString() },
